@@ -1,0 +1,14 @@
+services:
+  emulator:
+    build: .
+    ports:
+      - "127.0.0.1:${EK_RA8P1_PORT:-8781}:8781"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8781/healthz', timeout=2).close()"
+      interval: 3s
+      timeout: 3s
+      retries: 10
