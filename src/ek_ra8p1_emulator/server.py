@@ -9,6 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from .capture import Captures
 from .replay import DEVICE_ID, Replay, Video, capture_start
 from .roof import DEMO_CALIBRATION, Calibration
 
@@ -63,15 +64,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             query = parse_qs(url.query, keep_blank_values=True, max_num_fields=1)
             (index,) = query.get("frame", ["0"])
-            if set(query) - {"frame"} or not index.isascii() or not index.isdecimal():
+            if set(query) - {"frame"}:
                 raise ValueError
-            if len(index) > 4:
-                raise ValueError
-            index = int(index)
+            if index != "latest":
+                if len(index) > 4 or not index.isascii() or not index.isdecimal():
+                    raise ValueError
+                index = int(index)
         except ValueError:
-            self.reply(
-                HTTPStatus.BAD_REQUEST, {"error": "expected one nonnegative frame index"}
-            )
+            self.reply(HTTPStatus.BAD_REQUEST, {"error": "expected a frame index or latest"})
             return
         try:
             value = self.replay.frame(index)
@@ -92,21 +92,27 @@ def main(argv=None):
     parser.add_argument("--host", choices=("127.0.0.1", "0.0.0.0"), default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8781)
     parser.add_argument("--origin", default=DEFAULT_ORIGIN)
-    parser.add_argument("--device-id", default="roof-01")
+    parser.add_argument("--device-id")
     parser.add_argument("--capture-start")
-    parser.add_argument("--video", type=Path)
+    input_source = parser.add_mutually_exclusive_group()
+    input_source.add_argument("--video", type=Path)
+    input_source.add_argument("--captures", type=Path)
     parser.add_argument("--roi", type=Path)
     args = parser.parse_args(argv)
     if not local_frontend(args.origin):
         parser.error("--origin must be an HTTP loopback origin with a port")
-    if not DEVICE_ID.fullmatch(args.device_id):
+    if args.device_id is not None and not DEVICE_ID.fullmatch(args.device_id):
         parser.error(
             "--device-id must be 1–64 ASCII letters, digits, dots, underscores or hyphens"
         )
     if args.video and (not args.roi or not args.capture_start):
         parser.error("--video requires --roi and --capture-start")
-    if args.roi and not args.video:
-        parser.error("--roi requires --video")
+    if args.captures and (not args.roi or args.capture_start or args.device_id is not None):
+        parser.error(
+            "--captures requires --roi and reads timestamps and device IDs from files"
+        )
+    if args.roi and not (args.video or args.captures):
+        parser.error("--roi requires --video or --captures")
     if not 0 <= args.port <= 65535:
         parser.error("--port must be between 0 and 65535")
     try:
@@ -116,12 +122,17 @@ def main(argv=None):
             if args.roi
             else DEMO_CALIBRATION
         )
-        replay = Replay(
-            args.device_id,
-            start,
-            calibration,
-            Video.open(args.video.resolve()) if args.video else None,
-        )
+        if args.captures:
+            if not args.captures.is_dir():
+                raise ValueError("--captures must be an existing capture session directory")
+            replay = Captures(args.captures, calibration)
+        else:
+            replay = Replay(
+                args.device_id or "roof-01",
+                start,
+                calibration,
+                Video.open(args.video.resolve()) if args.video else None,
+            )
         with make_server(args.host, args.port, replay, args.origin) as server:
             print(
                 f"EK-RA8P1 preview API on http://{args.host}:{server.server_port}", flush=True
