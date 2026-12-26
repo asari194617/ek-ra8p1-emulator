@@ -65,10 +65,32 @@ jobs:
       - if: always()
         run: docker compose down
 
+  firmware:
+    name: Firmware overlay and Cortex-M85 compile
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: renesas/ra-fsp-examples
+          ref: 52637d95ff4f4011b2708ad3d2b10ef5449a48ac
+          path: renesas-examples
+          persist-credentials: false
+          sparse-checkout: example_projects/ek_ra8p1/mipi_csi
+      - run: |
+          python3 firmware/prepare_fsp.py renesas-examples "$RUNNER_TEMP/e2studio-capture"
+          python3 firmware/prepare_fsp.py --cmake renesas-examples "$RUNNER_TEMP/cmake-capture"
+          clang --target=arm-none-eabi -mcpu=cortex-m85 -std=c11 -ffreestanding \
+            -Wall -Wextra -Werror -c "$RUNNER_TEMP/e2studio-capture/src/frame_wire.c" \
+            -o "$RUNNER_TEMP/frame_wire.o"
+
   deliver:
     name: Release the tested wheel
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [python, container]
+    needs: [python, container, firmware]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

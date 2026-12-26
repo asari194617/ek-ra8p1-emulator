@@ -142,26 +142,47 @@ class Replay:
         return self.video.frame_count if self.video else 4
 
     def frame(self, index):
-        if not 0 <= index < self.frame_count:
-            raise IndexError("frame is outside this replay")
+        count = self.frame_count
+        index = frame_index(index, count)
         image, offset = (
             self.video.frame(index) if self.video else (synthetic_frame(index), index)
         )
-        observed_at = (
-            (self.start + timedelta(seconds=offset)).isoformat().replace("+00:00", "Z")
+        return preview_payload(
+            image,
+            self.calibration,
+            index,
+            count,
+            {
+                "device_id": self.device_id,
+                "source": "simulation",
+                "footage": "recording" if self.video else "synthetic",
+                "observed_at": utc_string(self.start + timedelta(seconds=offset)),
+            },
         )
-        png = BytesIO()
-        annotated_frame(image, self.calibration).save(png, format="PNG")
-        return {
-            "schema_version": 1,
-            "device_id": self.device_id,
-            "source": "simulation",
-            "footage": "recording" if self.video else "synthetic",
-            "observed_at": observed_at,
-            "frame_index": index,
-            "frame_count": self.frame_count,
-            "calibration_version": self.calibration.version,
-            "model_version": "bright-neutral-v1",
-            "cells": estimate(image, self.calibration),
-            "image_png_base64": base64.b64encode(png.getvalue()).decode("ascii"),
-        }
+
+
+def frame_index(index, count):
+    if index == "latest":
+        index = count - 1
+    if not 0 <= index < count:
+        raise IndexError("frame is outside this replay")
+    return index
+
+
+def utc_string(value):
+    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+
+
+def preview_payload(image, calibration, index, count, metadata):
+    png = BytesIO()
+    annotated_frame(image, calibration).save(png, format="PNG")
+    return {
+        "schema_version": 1,
+        **metadata,
+        "frame_index": index,
+        "frame_count": count,
+        "calibration_version": calibration.version,
+        "model_version": "bright-neutral-v1",
+        "cells": estimate(image, calibration),
+        "image_png_base64": base64.b64encode(png.getvalue()).decode("ascii"),
+    }

@@ -4,14 +4,15 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ek-ra8p1-emulator"
-version = "0.1.0"
+version = "0.2.0"
 description = "Local EK-RA8P1 camera replay and roof preview API for Yukimiru"
 readme = "README.md"
 requires-python = ">=3.13,<3.14"
-dependencies = ["pillow>=12,<13"]
+dependencies = ["pillow>=12,<13", "pyserial>=3.5,<4"]
 
 [project.scripts]
 ek-ra8p1-emulator = "ek_ra8p1_emulator.server:main"
+ek-ra8p1-capture = "ek_ra8p1_emulator.capture:main"
 
 [dependency-groups]
 dev = ["pytest>=9,<10", "pytest-cov>=7,<8", "ruff>=0.17,<1"]
