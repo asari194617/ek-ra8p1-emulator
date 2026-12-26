@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ek-ra8p1-emulator"
+version = "0.1.0"
+description = "Local EK-RA8P1 camera replay and roof preview API for Yukimiru"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = ["pillow>=12,<13"]
+
+[project.scripts]
+ek-ra8p1-emulator = "ek_ra8p1_emulator.server:main"
+
+[dependency-groups]
+dev = ["pytest>=9,<10", "pytest-cov>=7,<8", "ruff>=0.17,<1"]
+
+[tool.ruff]
+line-length = 94
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.coverage.run]
+branch = true
+source = ["ek_ra8p1_emulator"]
+
+[tool.coverage.report]
+fail_under = 80
+show_missing = true
