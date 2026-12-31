@@ -1,8 +1,5 @@
-.venv/
-.ruff_cache/
-.pytest_cache/
-__pycache__/
-.coverage
-dist/
-recordings/
-captures/
+/build/
+/coverage-*.out
+/dist/
+/recordings/
+/captures/
