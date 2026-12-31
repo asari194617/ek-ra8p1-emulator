@@ -1,12 +1,14 @@
-FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
-FROM python:3.13-slim-trixie
-RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg && rm -rf /var/lib/apt/lists/*
-COPY --from=uv /uv /usr/local/bin/uv
-WORKDIR /app
-ENV UV_PYTHON_DOWNLOADS=never PYTHONUNBUFFERED=1
-COPY pyproject.toml uv.lock README.md ./
-COPY src/ src/
-RUN uv sync --locked --no-dev
+FROM golang:1.25-bookworm AS build
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/ cmd/
+COPY internal/ internal/
+RUN CGO_ENABLED=0 go build -trimpath -o /out/ek-ra8p1-emulator ./cmd/ek-ra8p1-emulator
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg curl && rm -rf /var/lib/apt/lists/*
+COPY --from=build /out/ek-ra8p1-emulator /usr/local/bin/
 USER 65532:65532
 EXPOSE 8781
-ENTRYPOINT ["/app/.venv/bin/ek-ra8p1-emulator", "--host", "0.0.0.0"]
+ENTRYPOINT ["ek-ra8p1-emulator", "--host", "0.0.0.0"]
